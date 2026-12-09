@@ -186,6 +186,25 @@ chrome.runtime.onInstalled.addListener(async () => {
   await ensureOverlayToken();
   await syncContentScripts();
 });
+chrome.runtime.onInstalled.addListener(() => {
+  chrome.contextMenus.removeAll(() => {
+    chrome.contextMenus.create({ id: 'kalam-allow', title: 'Allow Kalam on this site', contexts: ['action'] });
+    chrome.contextMenus.create({ id: 'kalam-revoke', title: 'Remove Kalam access for this site', contexts: ['action'] });
+  });
+});
+
+// Toolbar-icon right-click menu. The click is a user gesture, so permissions.request() is allowed.
+chrome.contextMenus.onClicked.addListener(async (info, tab) => {
+  if (!/^https?:/.test(tab?.url || '')) return;
+  const { protocol, hostname } = new URL(tab.url);
+  const origins = [`${protocol}//${hostname}/*`];
+  if (info.menuItemId === 'kalam-revoke') {
+    await chrome.permissions.remove({ origins });
+  } else if (await chrome.permissions.request({ origins })) {
+    await chrome.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, files: ['content.js'] });
+  }
+});
+
 chrome.runtime.onStartup.addListener(() => syncContentScripts());
 chrome.permissions.onAdded.addListener(() => syncContentScripts());
 chrome.permissions.onRemoved.addListener(() => syncContentScripts());
