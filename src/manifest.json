@@ -11,20 +11,11 @@
   "description": "Hold Ctrl+Space, speak, release. Your words appear where you were typing. 100% on-device — no audio ever leaves your computer.",
   "minimum_chrome_version": "124",
   "permissions": ["offscreen", "storage", "unlimitedStorage", "scripting"],
-  "host_permissions": ["<all_urls>"],
+  "optional_host_permissions": ["<all_urls>"],
   "background": {
     "service_worker": "background.js",
     "type": "module"
   },
-  "content_scripts": [
-    {
-      "matches": ["<all_urls>"],
-      "js": ["content.js"],
-      "all_frames": true,
-      "match_about_blank": true,
-      "run_at": "document_idle"
-    }
-  ],
   "action": {
     "default_popup": "popup.html",
     "default_title": "Kalam",

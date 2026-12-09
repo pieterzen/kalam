@@ -159,20 +159,36 @@ async function getEffectiveConfig() {
   return config;
 }
 
-// Content scripts are only auto-injected into pages loaded after install.
-// Inject into all existing tabs so dictation works immediately.
+// Per-site opt-in: the content script is registered only for origins the user
+// granted (optional_host_permissions), never for all sites.
+async function syncContentScripts() {
+  const { origins = [] } = await chrome.permissions.getAll();
+  const matches = origins.filter((o) => /^(https?|\*):/.test(o));
+  const exists = (await chrome.scripting.getRegisteredContentScripts({ ids: ['kalam'] })).length > 0;
+  if (!matches.length) {
+    if (exists) await chrome.scripting.unregisterContentScripts({ ids: ['kalam'] });
+    return;
+  }
+  const script = {
+    id: 'kalam',
+    js: ['content.js'],
+    matches,
+    allFrames: true,
+    matchOriginAsFallback: true,
+    runAt: 'document_idle',
+    persistAcrossSessions: true,
+  };
+  if (exists) await chrome.scripting.updateContentScripts([script]);
+  else await chrome.scripting.registerContentScripts([script]);
+}
+
 chrome.runtime.onInstalled.addListener(async () => {
   await ensureOverlayToken();
-  const tabs = await chrome.tabs.query({ url: ['http://*/*', 'https://*/*'] });
-  for (const tab of tabs) {
-    chrome.scripting
-      .executeScript({
-        target: { tabId: tab.id, allFrames: true },
-        files: ['content.js'],
-      })
-      .catch(() => {}); // chrome:// pages, store pages, etc.
-  }
+  await syncContentScripts();
 });
+chrome.runtime.onStartup.addListener(() => syncContentScripts());
+chrome.permissions.onAdded.addListener(() => syncContentScripts());
+chrome.permissions.onRemoved.addListener(() => syncContentScripts());
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg && msg.type === 'kalam:get-token') {
@@ -187,6 +203,12 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         dbg(`[off] ${msg.note}`);
         break;
       case 'kalam:start': {
+        // A script left over in a tab after the site was disabled must stay inert.
+        const { protocol, hostname } = new URL(sender.url);
+        if (!(await chrome.permissions.contains({ origins: [`${protocol}//${hostname}/*`] }))) {
+          chrome.tabs.sendMessage(sender.tab.id, { type: 'kalam:disabled' }, { frameId: sender.frameId }).catch(() => {});
+          break;
+        }
         dbg(`start ${msg.id}`);
         await rememberCaller(sender, msg.id);
         chainDictationOp(async () => {

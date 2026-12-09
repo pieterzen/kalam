@@ -169,14 +169,35 @@ async function checkPageState() {
     el.className = 'page-state bad';
     return;
   }
-  try {
-    await chrome.tabs.sendMessage(tab.id, { type: 'kalam:ping' });
-    el.textContent = '✓ Active on this page';
-    el.className = 'page-state ok';
-  } catch {
-    el.textContent = '✗ Not loaded on this page yet — refresh the page (F5), then try again.';
+  const { protocol, hostname } = new URL(tab.url);
+  const pattern = `${protocol}//${hostname}/*`; // match patterns ignore ports
+  const granted = await chrome.permissions.contains({ origins: [pattern] });
+  el.textContent = '';
+  const btn = document.createElement('button');
+  const label = document.createElement('span');
+  el.append(label, ' ', btn);
+  if (!granted) {
+    label.textContent = 'Kalam is off on this site.';
     el.className = 'page-state bad';
+    btn.textContent = 'Enable on this site';
+    btn.onclick = async () => {
+      // request() must run straight from the click (user gesture).
+      if (!(await chrome.permissions.request({ origins: [pattern] }))) return;
+      await chrome.scripting.executeScript({
+        target: { tabId: tab.id, allFrames: true },
+        files: ['content.js'],
+      });
+      checkPageState();
+    };
+    return;
   }
+  label.textContent = '✓ Enabled on this site';
+  el.className = 'page-state ok';
+  btn.textContent = 'Disable';
+  btn.onclick = async () => {
+    await chrome.permissions.remove({ origins: [pattern] });
+    checkPageState();
+  };
 }
 checkPageState();
 
