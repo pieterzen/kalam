@@ -132,7 +132,7 @@ function buildAttempts(config, hw) {
   // (empty transcripts, no error) — GPU requires fp16; quantized is CPU-only.
   const parakeetGpu = { id: MODELS.parakeet, device: 'webgpu', dtype: 'fp16' };
   const parakeetWasm = { id: MODELS.parakeet, device: 'wasm', dtype: 'q8' };
-  const cohereGpu = { id: MODELS.cohere, device: 'webgpu', dtype: 'q4' };
+  const cohereGpu = { id: MODELS.cohere, device: 'webgpu', dtype: 'q4f16' };
 
   switch (config.model) {
     case 'turbo':
