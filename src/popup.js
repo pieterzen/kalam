@@ -50,10 +50,10 @@ const MODEL_META = [
   },
   {
     key: 'cohere',
-    id: 'onnx-community/cohere-transcribe-03-2026-ONNX',
-    name: 'Cohere Transcribe',
+    id: 'onnx-community/cohere-transcribe-2.0-nano-ONNX',
+    name: 'Cohere Transcribe 2 Nano',
     desc: 'Top accuracy · 14 languages · GPU',
-    size: '~1.2 GB',
+    size: '~0.4 GB',
   },
   {
     key: 'gemma',

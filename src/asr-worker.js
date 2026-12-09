@@ -49,7 +49,7 @@ const MODELS = {
   turbo: 'onnx-community/whisper-large-v3-turbo',
   base: 'onnx-community/whisper-base',
   parakeet: 'onnx-community/parakeet-ctc-0.6b-ONNX',
-  cohere: 'onnx-community/cohere-transcribe-03-2026-ONNX',
+  cohere: 'onnx-community/cohere-transcribe-2.0-nano-ONNX',
 };
 const CLEANER_MODEL = 'onnx-community/gemma-4-E2B-it-ONNX';
 
