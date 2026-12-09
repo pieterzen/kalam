@@ -10,7 +10,7 @@
   },
   "description": "Hold Ctrl+Space, speak, release. Your words appear where you were typing. 100% on-device — no audio ever leaves your computer.",
   "minimum_chrome_version": "124",
-  "permissions": ["offscreen", "storage", "unlimitedStorage", "scripting"],
+  "permissions": ["activeTab", "offscreen", "storage", "unlimitedStorage", "scripting"],
   "optional_host_permissions": ["<all_urls>"],
   "background": {
     "service_worker": "background.js",
