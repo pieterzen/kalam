@@ -8,6 +8,27 @@ computer**. No cloud, no account, no API key, no subscription — and no audio
 or transcript ever leaves your device. Turn on airplane mode and it still
 works (after the one-time model download).
 
+> **Fork notice.** This is a fork of
+> [madforstrength/kalam](https://github.com/madforstrength/kalam) (MIT). All
+> credit for Kalam goes to the original author. Differences from upstream:
+>
+> - **Per-site opt-in.** No `<all_urls>` host access at install. Click
+>   **Enable on this site** in the popup, or right-click the toolbar icon →
+>   **Allow Kalam on this site**. The browser asks once per site; **Remove
+>   Kalam access for this site** revokes it. The background script also
+>   refuses to start the mic on a site without a grant.
+> - **No dictation into password fields** (also proposed upstream in
+>   [#2](https://github.com/madforstrength/kalam/pull/2); background in
+>   [#1](https://github.com/madforstrength/kalam/issues/1)).
+> - **Cohere Transcribe 2 Nano** replaces the older Cohere model, as two
+>   entries: `q4` and `q4f16`. It needs a transformers.js build that is not
+>   released yet ([huggingface/transformers.js#1995](https://github.com/huggingface/transformers.js/pull/1995)),
+>   vendored in `vendor/`. Only the `nano` branch has this; the
+>   `per-site-optin` branch is Nano-free.
+>
+> Install from source only — there is no release zip for this fork.
+> Nothing here has been tested beyond one Windows laptop (i5-1335U, Iris Xe).
+
 > **Beta.** Kalam works end-to-end and has been hardened against a long list
 > of real-world failures — but so far on a small set of hardware. Reports
 > from Macs, Linux, discrete GPUs, and Chromebooks are exactly what this beta
@@ -30,7 +51,8 @@ Models tab:
 
 | Engine | Size | Languages | Notes |
 |---|---|---|---|
-| Cohere Transcribe | ~1.2 GB | 14 (EU/APAC/MENA incl. Arabic) | Top leaderboard accuracy; GPU only; no auto language detect |
+| Cohere Transcribe 2 Nano (q4f16) | ~375 MB | 14 (EU/APAC/MENA incl. Arabic) | Needs a GPU with `shader-f16`. Smaller, and noticeably faster than q4 on an Intel Iris Xe iGPU; expected to help on other `shader-f16` GPUs too, but only measured there |
+| Cohere Transcribe 2 Nano (q4) | ~545 MB | 14 | Same model, larger quantisation; GPU only; no auto language detect |
 | Whisper Large v3 Turbo | ~600 MB | ~100 | Best language coverage |
 | Whisper Base | ~80 MB | ~100 | Light; CPU-friendly |
 | Parakeet CTC 0.6B | 0.6–1.2 GB | English | Fastest; CTC architecture cannot hallucinate |
@@ -60,32 +82,37 @@ automatically if a model proves too slow on your machine.
 
 ## Install (beta)
 
-1. Download `kalam-extension.zip` from the [latest release](../../releases/latest)
-   and unzip it.
+1. `git clone -b nano https://github.com/pieterzen/kalam && cd kalam && npm install && npm run build`
 2. `chrome://extensions` → enable **Developer mode** → **Load unpacked** →
-   select the unzipped folder.
+   select the `dist/` folder.
 3. Click the Kalam toolbar icon → **Allow microphone** → choose
    **"Allow while visiting this site"** (the persistent option).
 4. Open the **Models** tab in the popup and download an engine (Whisper Base
-   is the quick start; Cohere Transcribe is the accuracy pick on a GPU).
-5. Hold **Ctrl+Space** (or F9) in any text field. Speak. Release.
+   is the quick start; Cohere Transcribe 2 Nano q4f16 is the accuracy pick on
+   a GPU with `shader-f16`).
+5. On each site you want to dictate on: popup → **Enable on this site**
+   (or right-click the toolbar icon → **Allow Kalam on this site**).
+6. Hold **Ctrl+Space** (or F9) in any text field. Speak. Release.
 
 Requires Chrome 124+. Works best with a GPU Chrome can use
 (chrome://gpu → WebGPU); falls back to multi-threaded CPU inference.
 
 ### Why these permissions?
 
-- **Access to all sites** — dictation must insert text into whatever page
-  you're using; the content script only listens for the hotkey and inserts
-  transcripts. No page data is read or sent anywhere.
+- **Optional access to all sites** — requested per site, never at install.
+  Dictation must insert text into the page you're using; the content script
+  only listens for the hotkey and inserts transcripts. No page data is read
+  or sent anywhere.
+- **activeTab / contextMenus** — lets the popup read the current tab's URL
+  and adds the "Allow Kalam on this site" toolbar-icon menu.
 - **Microphone** — captured in an extension-private page only while the key
   is held.
 - **Unlimited storage** — speech models are large and cached locally.
 
 ## Troubleshooting
 
-- **Nothing happens on Ctrl+Space** — refresh the page once after
-  installing; check the popup's "Active on this page" line. Some keyboard
+- **Nothing happens on Ctrl+Space** — the site must be enabled (popup →
+  **Enable on this site**); refresh the page once after installing; check the popup's "Active on this page" line. Some keyboard
   layouts intercept Ctrl+Space (IMEs) — use F9 or change the hotkey.
 - **"Only silence was captured from …"** — Windows is delivering silence
   from that input device: check the mic-mute key, Windows Sound input
