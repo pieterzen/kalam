@@ -102,7 +102,7 @@ function handleWorkerMessage(e) {
       send({ type: 'kalam:status', status: 'info', text: m.text });
       break;
     case 'ready':
-      send({ type: 'kalam:status', status: 'ready', device: m.device, model: m.model });
+      send({ type: 'kalam:status', status: 'ready', device: m.device, model: m.model, dtype: m.dtype });
       break;
     case 'result':
       send({

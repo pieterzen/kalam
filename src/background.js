@@ -266,7 +266,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       case 'kalam:status':
         if (msg.status === 'ready' || msg.status === 'cleaner-ready') {
           if (msg.status === 'ready') {
-            chrome.storage.local.set({ lastDevice: msg.device, lastModel: msg.model });
+            chrome.storage.local.set({ lastDevice: msg.device, lastModel: msg.model, lastDtype: msg.dtype });
           }
           chrome.storage.session.remove(['download', 'lastError']);
         } else if (msg.status === 'download') {

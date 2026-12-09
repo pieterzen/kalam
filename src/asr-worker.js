@@ -132,7 +132,8 @@ function buildAttempts(config, hw) {
   // (empty transcripts, no error) — GPU requires fp16; quantized is CPU-only.
   const parakeetGpu = { id: MODELS.parakeet, device: 'webgpu', dtype: 'fp16' };
   const parakeetWasm = { id: MODELS.parakeet, device: 'wasm', dtype: 'q8' };
-  const cohereGpu = { id: MODELS.cohere, device: 'webgpu', dtype: 'q4f16' };
+  const cohereGpu = { id: MODELS.cohere, device: 'webgpu', dtype: 'q4' };
+  const cohereGpuF16 = { id: MODELS.cohere, device: 'webgpu', dtype: 'q4f16' };
 
   switch (config.model) {
     case 'turbo':
@@ -144,6 +145,8 @@ function buildAttempts(config, hw) {
       // 2B params — only viable on GPU; fall back to whisper rather than
       // an unusably slow CPU run.
       return gpu ? [cohereGpu, baseWasm] : [baseWasm];
+    case 'cohere-f16':
+      return gpu && hw.f16 ? [cohereGpuF16, baseWasm] : [baseWasm];
     case 'base':
       return gpu ? [baseGpu, baseWasm] : [baseWasm];
     default:
@@ -260,7 +263,7 @@ async function getPipeline(config) {
         if (old && old !== p) {
           enqueue(() => old.dispose?.()).catch?.(() => {});
         }
-        self.postMessage({ type: 'ready', device: a.device, model: a.id });
+        self.postMessage({ type: 'ready', device: a.device, model: a.id, dtype: typeof a.dtype === 'string' ? a.dtype : Object.values(a.dtype).join('/') });
         return { p, modelId: a.id, device: a.device };
       } catch (err) {
         lastErr = err;

@@ -51,9 +51,18 @@ const MODEL_META = [
   {
     key: 'cohere',
     id: 'onnx-community/cohere-transcribe-2.0-nano-ONNX',
-    name: 'Cohere Transcribe 2 Nano',
+    name: 'Cohere Transcribe 2 Nano (q4)',
     desc: 'Top accuracy · 14 languages · GPU',
-    size: '~0.4 GB',
+    size: '~545 MB',
+    files: /_q4\.onnx/,
+  },
+  {
+    key: 'cohere-f16',
+    id: 'onnx-community/cohere-transcribe-2.0-nano-ONNX',
+    name: 'Cohere Transcribe 2 Nano (q4f16)',
+    desc: 'Smaller, fp16 activations · needs shader-f16 GPU',
+    size: '~375 MB',
+    files: /_q4f16\.onnx/,
   },
   {
     key: 'gemma',
@@ -86,10 +95,10 @@ document.querySelectorAll('.tab').forEach((btn) => {
 // Compose the status line ("Ready — GPU · last: 3s audio → 1.1s") from
 // storage, so it survives progress/info messages overwriting it.
 function renderStatus() {
-  chrome.storage.local.get({ lastDevice: null, lastPerf: null }, (items) => {
+  chrome.storage.local.get({ lastDevice: null, lastModel: null, lastDtype: null, lastPerf: null }, (items) => {
     let line = 'Ready';
     if (items.lastDevice) {
-      line = `Ready — ${items.lastDevice === 'webgpu' ? 'GPU accelerated' : 'CPU (WASM)'}`;
+      line = `Ready — ${items.lastDevice === 'webgpu' ? 'GPU accelerated' : 'CPU (WASM)'}${items.lastModel ? ` · ${items.lastModel} (${items.lastDtype || '?'})` : ''}`;
     }
     if (items.lastPerf) {
       line += ` · last: ${items.lastPerf.audioSec}s audio → ${(items.lastPerf.ms / 1000).toFixed(1)}s (${items.lastPerf.device === 'webgpu' ? 'GPU' : 'CPU'})`;
@@ -123,11 +132,11 @@ function updateLangNote() {
   const note = $('lang-note');
   const model = $('model').value;
   const lang = $('language').value;
-  if (model === 'cohere' && lang === 'auto') {
+  if (model.startsWith('cohere') && lang === 'auto') {
     note.textContent =
       'Cohere can’t auto-detect language and will use English. Pick your language above.';
     note.hidden = false;
-  } else if (model === 'cohere' && !COHERE_LANGS.has(lang)) {
+  } else if (model.startsWith('cohere') && !COHERE_LANGS.has(lang)) {
     note.textContent =
       'Cohere doesn’t support this language — choose Whisper Turbo or Base for it.';
     note.hidden = false;
@@ -283,7 +292,7 @@ async function scanCache() {
     for (const name of await caches.keys()) {
       const cache = await caches.open(name);
       for (const req of await cache.keys()) {
-        const meta = MODEL_META.find((m) => req.url.includes(m.id));
+        const meta = MODEL_META.find((m) => req.url.includes(m.id) && (!m.files || m.files.test(req.url)));
         if (!meta) continue;
         const resp = await cache.match(req);
         const len = Number(resp?.headers?.get('content-length')) || 0;
@@ -303,7 +312,7 @@ async function deleteModel(meta) {
   for (const name of await caches.keys()) {
     const cache = await caches.open(name);
     for (const req of await cache.keys()) {
-      if (req.url.includes(meta.id)) await cache.delete(req);
+      if (req.url.includes(meta.id) && (!meta.files || meta.files.test(req.url))) await cache.delete(req);
     }
   }
 }
@@ -336,7 +345,7 @@ async function renderModels() {
         <span class="mr-pct"></span>
       </div>`;
     main.querySelector('.mr-name').textContent = m.name;
-    main.querySelector('.mr-desc').textContent = `${m.desc} · ${m.size}`;
+    main.querySelector('.mr-desc').textContent = `${m.desc} · ${m.size} · ${m.id}`;
 
     const side = document.createElement('div');
     side.className = 'mr-side';
@@ -382,7 +391,9 @@ $('model-list').addEventListener('click', async (e) => {
 });
 
 function updateRowProgress(modelId, pct, loaded, total) {
-  const row = document.querySelector(`.model-row[data-id="${CSS.escape(modelId)}"]`);
+  // Cohere q4/q4f16 share one repo id: prefer the row whose button was just clicked.
+  const rows = [...document.querySelectorAll(`.model-row[data-id="${CSS.escape(modelId)}"]`)];
+  const row = rows.find((r) => r.querySelector('.mr-btn')?.disabled) || rows[0];
   if (!row) return;
   const prog = row.querySelector('.mr-progress');
   prog.hidden = false;
